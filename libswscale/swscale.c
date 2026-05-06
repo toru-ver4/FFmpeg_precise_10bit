@@ -594,10 +594,10 @@ static void init_range_convert_constants(SwsInternal *c)
     const int src_bits = bit_depth <= 14 ? 15 : 19;
     const int src_shift = src_bits - bit_depth;
     const int mult_shift = bit_depth <= 14 ? 14 : 18;
-    const uint16_t mpeg_min = 16U << (bit_depth - 8);
-    const uint16_t mpeg_max_lum = 235U << (bit_depth - 8);
-    const uint16_t mpeg_max_chr = 240U << (bit_depth - 8);
     const uint16_t jpeg_max = (1U << bit_depth) - 1;
+    const uint16_t mpeg_min = (16U * jpeg_max + 127) / 255;
+    const uint16_t mpeg_max_lum = (235U * jpeg_max + 127) / 255;
+    const uint16_t mpeg_max_chr = (240U * jpeg_max + 127) / 255;
     uint16_t src_min, src_max_lum, src_max_chr;
     uint16_t dst_min, dst_max_lum, dst_max_chr;
     if (c->opts.src_range) {

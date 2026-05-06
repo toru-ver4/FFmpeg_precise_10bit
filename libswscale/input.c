@@ -1213,6 +1213,17 @@ static void planar_rgb_to_uv(uint8_t *_dstU, uint8_t *_dstV, const uint8_t *src[
 #define rdpx(src) \
     (is_be ? AV_RB16(src) : AV_RL16(src))
 
+static av_always_inline int planar_rgb16_to_yuv14(int64_t sum, int offset,
+                                                  int bpc)
+{
+    const int64_t den = ((int64_t)((1U << bpc) - 1)) << (RGB2YUV_SHIFT - 6);
+
+    if (sum >= 0)
+        return offset + (int)((sum * 255 + den / 2) / den);
+
+    return offset - (int)((-sum * 255 + den / 2) / den);
+}
+
 #define shifted_planar_rgb16_to_y(rdpx_shift)                                                                  \
     static av_always_inline void planar_rgb16_s ## rdpx_shift ## _to_y(uint8_t *_dst, const uint8_t *_src[4],  \
                                                    int width, int bpc, int is_be, int32_t *rgb2yuv)            \
@@ -1221,14 +1232,12 @@ static void planar_rgb_to_uv(uint8_t *_dstU, uint8_t *_dstV, const uint8_t *src[
         const uint16_t **src = (const uint16_t **)_src;                                                        \
         uint16_t *dst        = (uint16_t *)_dst;                                                               \
         int32_t ry = rgb2yuv[RY_IDX], gy = rgb2yuv[GY_IDX], by = rgb2yuv[BY_IDX];                              \
-        int shift = bpc < 16 ? bpc : 14;                                                                       \
         for (i = 0; i < width; i++) {                                                                          \
             int g = rdpx(src[0] + i) >> (16 - rdpx_shift);                                                     \
             int b = rdpx(src[1] + i) >> (16 - rdpx_shift);                                                     \
             int r = rdpx(src[2] + i) >> (16 - rdpx_shift);                                                     \
                                                                                                                \
-            dst[i] = (int)((unsigned)ry*r + (unsigned)gy*g + (unsigned)by*b + (16 << (RGB2YUV_SHIFT + bpc - 8))                                   \
-                     + (1 << (RGB2YUV_SHIFT + shift - 15))) >> (RGB2YUV_SHIFT + shift - 14);                   \
+            dst[i] = planar_rgb16_to_yuv14((int64_t)ry * r + (int64_t)gy * g + (int64_t)by * b, 16 << 6, bpc); \
         }                                                                                                      \
     }
 
@@ -1257,16 +1266,13 @@ static void planar_rgb_to_uv(uint8_t *_dstU, uint8_t *_dstV, const uint8_t *src[
         uint16_t *dstV       = (uint16_t *)_dstV;                                                              \
         int32_t ru = rgb2yuv[RU_IDX], gu = rgb2yuv[GU_IDX], bu = rgb2yuv[BU_IDX];                              \
         int32_t rv = rgb2yuv[RV_IDX], gv = rgb2yuv[GV_IDX], bv = rgb2yuv[BV_IDX];                              \
-        int shift = bpc < 16 ? bpc : 14;                                                                       \
         for (i = 0; i < width; i++) {                                                                          \
             int g = rdpx(src[0] + i) >> (16 - rdpx_shift);                                                     \
             int b = rdpx(src[1] + i) >> (16 - rdpx_shift);                                                     \
             int r = rdpx(src[2] + i) >> (16 - rdpx_shift);                                                     \
                                                                                                                \
-            dstU[i] = (int)((unsigned)ru*r + (unsigned)gu*g + (unsigned)bu*b + (128 << (RGB2YUV_SHIFT + bpc - 8))                                 \
-                      + (1 << (RGB2YUV_SHIFT + shift - 15))) >> (RGB2YUV_SHIFT + shift - 14);                  \
-            dstV[i] = (int)((unsigned)rv*r + (unsigned)gv*g + (unsigned)bv*b + (128 << (RGB2YUV_SHIFT + bpc - 8))                                 \
-                      + (1 << (RGB2YUV_SHIFT + shift - 15))) >> (RGB2YUV_SHIFT + shift - 14);                  \
+            dstU[i] = planar_rgb16_to_yuv14((int64_t)ru * r + (int64_t)gu * g + (int64_t)bu * b, 128 << 6, bpc); \
+            dstV[i] = planar_rgb16_to_yuv14((int64_t)rv * r + (int64_t)gv * g + (int64_t)bv * b, 128 << 6, bpc); \
         }                                                                                                      \
     }
 

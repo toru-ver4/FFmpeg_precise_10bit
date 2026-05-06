@@ -146,6 +146,16 @@ DECLARE_ALIGNED(8, const uint8_t, ff_dither_8x8_220)[][8] = {
         AV_WL16(pos, bias + av_clip_ ## signedness ## 16(val >> shift)); \
     }
 
+static av_always_inline int rescale_full_range_nbits(int val, int depth)
+{
+    const int full_max = (1 << depth) - 1;
+    const int scaled_8bit_max = (255 << (depth - 8)) - (depth == 12);
+    const int round = depth == 12 ? 1783 : scaled_8bit_max / 2;
+    val = av_clip(val, 0, scaled_8bit_max);
+
+    return ((int64_t)val * full_max + round) / scaled_8bit_max;
+}
+
 static av_always_inline void
 yuv2plane1_16_c_template(const int32_t *src, uint16_t *dest, int dstW,
                          int big_endian, int output_bits)
@@ -2397,9 +2407,9 @@ yuv2gbrp_full_X_c(SwsInternal *c, const int16_t *lumFilter,
         }
 
         if (SH != 22) {
-            dest16[0][i] = G >> SH;
-            dest16[1][i] = B >> SH;
-            dest16[2][i] = R >> SH;
+            dest16[0][i] = rescale_full_range_nbits(G >> SH, desc->comp[0].depth);
+            dest16[1][i] = rescale_full_range_nbits(B >> SH, desc->comp[0].depth);
+            dest16[2][i] = rescale_full_range_nbits(R >> SH, desc->comp[0].depth);
             if (hasAlpha)
                 dest16[3][i] = A >> (SH - 3);
         } else {
